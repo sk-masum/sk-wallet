@@ -11,7 +11,7 @@ import {
   mapCardForResponse,
   prepareCardWriteData,
 } from '@/app/api/card/shared';
-import { User, card } from '@/db/schema';
+import { User, card, card_provider } from '@/db/schema';
 
 export async function GET() {
   return withUserRouteContext(async ({ userId, db }) => {
@@ -33,10 +33,12 @@ export async function GET() {
         status: card.status,
         credit_limit: card.credit_limit,
         provider_id: card.provider_id,
+        provider: card_provider.name,
         billing_date: card.billing_date,
         payment_date: card.payment_date,
       })
       .from(card)
+      .leftJoin(card_provider, eq(card.provider_id, card_provider.id))
       .where(eq(card.owner_id, userId));
 
     const detokenizedData = data.map(mapCardForResponse);
@@ -55,7 +57,6 @@ export async function POST(request: Request) {
 
     console.log('\n=== Card Creation Started ===');
     console.log('User ID:', userId);
-    console.log('Payload:', JSON.stringify(payload, null, 2));
 
     try {
       // Verify user exists
@@ -85,7 +86,6 @@ export async function POST(request: Request) {
         ...writePreparation.writeData,
       };
 
-      console.log('Card data to create:', JSON.stringify(createData, null, 2));
 
       const result = await db.insert(card).values(createData).returning({ id: card.id }).get();
 

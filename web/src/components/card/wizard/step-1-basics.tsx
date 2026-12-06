@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo } from 'react';
-import { CardNetwork } from '@/models/card';
 import { CardNumberInput } from '@/components/card/card-number-input';
 import { CardTypeButtonGroup } from '@/components/ui/card-type-button-group';
 import { FormField } from '@/components/ui/form-field';
@@ -16,25 +15,10 @@ export type Step1BasicProps = {
   onFieldChange: (field: keyof CardFormData, value: string | number) => void;
 };
 
-function getNetworkCardLengthHint(network: number): string {
-  switch (network) {
-    case CardNetwork.VISA:
-      return 'VISA: 13-19 digits';
-    case CardNetwork.MASTERCARD:
-      return 'Mastercard: 13-19 digits';
-    case CardNetwork.AMEX:
-      return 'Amex: 15 digits';
-    case CardNetwork.RUPAY:
-      return 'RuPay: 16 or 19 digits';
-    default:
-      return '13-19 digits';
-  }
-}
-
-function getCardNumberValidationFeedback(number: string, network: number): string | null {
+function getCardNumberValidationFeedback(number: string): string | null {
   const digitsOnly = number.replace(/\D/g, '');
-  const maxDigits = network === CardNetwork.AMEX ? 15 : 19;
-  const minDigits = network === CardNetwork.AMEX ? 15 : 13;
+  const maxDigits = 19;
+  const minDigits = 13;
 
   if (digitsOnly.length === 0) {
     return null;
@@ -61,14 +45,9 @@ export function Step1Basics({ formData, errors, onFieldChange }: Step1BasicProps
     []
   );
 
-  const cardLengthHint = useMemo(
-    () => getNetworkCardLengthHint(formData.network),
-    [formData.network]
-  );
-
   const cardNumberFeedback = useMemo(
-    () => getCardNumberValidationFeedback(formData.number, formData.network),
-    [formData.number, formData.network]
+    () => getCardNumberValidationFeedback(formData.number),
+    [formData.number]
   );
 
   const cardTypeValue = (formData.cardType || 'credit') as 'credit' | 'debit';
@@ -121,7 +100,7 @@ export function Step1Basics({ formData, errors, onFieldChange }: Step1BasicProps
         label='Card Number'
         hint={
           <>
-            <div className='text-text-subtle text-sm'>{cardLengthHint}</div>
+            <div className='text-text-subtle text-sm'>13-19 digits</div>
             {cardNumberFeedback && (
               <div
                 className={

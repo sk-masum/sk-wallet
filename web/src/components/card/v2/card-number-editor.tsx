@@ -22,7 +22,7 @@ function formatCardNumberDisplay(value: string, network: CardNetwork): string {
   if (network === CardNetwork.AMEX) {
     const part1 = digits.slice(0, 4);
     const part2 = digits.slice(4, 10);
-    const part3 = digits.slice(10, 15);
+    const part3 = digits.slice(10);
     return [part1, part2, part3].filter(Boolean).join(' - ');
   }
   return digits
@@ -30,53 +30,8 @@ function formatCardNumberDisplay(value: string, network: CardNetwork): string {
     .trim();
 }
 
-function getExpectedCardLength(network: CardNetwork): string {
-  switch (network) {
-    case CardNetwork.VISA:
-      return '13 or 16 digits';
-    case CardNetwork.MASTERCARD:
-      return '16 digits';
-    case CardNetwork.AMEX:
-      return '15 digits';
-    case CardNetwork.RUPAY:
-      return '16 or 19 digits';
-    default:
-      return '13-19 digits';
-  }
-}
-
-function getNetworkName(network: CardNetwork): string {
-  switch (network) {
-    case CardNetwork.VISA:
-      return 'Visa';
-    case CardNetwork.MASTERCARD:
-      return 'Mastercard';
-    case CardNetwork.AMEX:
-      return 'American Express';
-    case CardNetwork.RUPAY:
-      return 'RuPay';
-    default:
-      return 'Unknown';
-  }
-}
-
-function getExpectedLengths(network: CardNetwork): number[] {
-  switch (network) {
-    case CardNetwork.VISA:
-      return [13, 16, 19];
-    case CardNetwork.MASTERCARD:
-      return [16];
-    case CardNetwork.AMEX:
-      return [15];
-    case CardNetwork.RUPAY:
-      return [16, 19];
-    default:
-      return [13, 14, 15, 16, 17, 18, 19];
-  }
-}
-
 function getValidationFeedback(number: string, network: CardNetwork): {
-  status: 'valid' | 'error' | 'warning' | 'idle';
+  status: 'valid' | 'error' | 'idle';
   message: string;
 } {
   const digitsOnly = number.replace(/\D/g, '');
@@ -106,15 +61,7 @@ function getValidationFeedback(number: string, network: CardNetwork): {
     return { status: 'error', message: errors.number };
   }
 
-  const expectedLengths = getExpectedLengths(network);
-  if (!expectedLengths.includes(digitsOnly.length)) {
-    return {
-      status: 'warning',
-      message: `Entered ${digitsOnly.length} digits. Expected: ${getExpectedCardLength(network)}`,
-    };
-  }
-
-  return { status: 'valid', message: `Valid ${getNetworkName(network)} card` };
+  return { status: 'valid', message: 'Valid card number length' };
 }
 
 export function CardNumberEditor({
@@ -216,21 +163,17 @@ export function CardNumberEditor({
                 'flex items-start gap-2 text-xs',
                 feedback.status === 'error' && 'text-destructive',
                 feedback.status === 'valid' && 'text-green-600',
-                feedback.status === 'warning' && 'text-amber-500',
               )}
             >
               {feedback.status === 'valid' && (
                 <Check className='w-4 h-4 flex-shrink-0 mt-0.5' />
-              )}
-              {feedback.status === 'warning' && (
-                <AlertCircle className='w-4 h-4 flex-shrink-0 mt-0.5' />
               )}
               <p>{feedback.message}</p>
             </div>
           )}
 
           <p className='text-xs text-text-subtle'>
-            {getNetworkName(network)}: {getExpectedCardLength(network)}
+            13-19 digits
           </p>
         </div>
       </div>

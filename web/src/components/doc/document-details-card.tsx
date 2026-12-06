@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
+
+import { getDocumentPassTheme } from '@/components/doc/document-pass-theme';
+import { CopyButton } from '@/components/ui/copy-button';
 import { getDocumentCategoryLabel } from '@/constants/document/categories';
 import { cn } from '@/lib/utils';
-import type { UserDocument } from '@/models/document';
+import { DocumentTypeCode, type UserDocument } from '@/models/document';
 import { getDocumentDisplayTypeLabel } from '@/utils/document/label';
-import {
-  VaultDetailsCard,
-  VaultDetailsFieldList,
-  type VaultDetailsFieldDescriptor,
-} from '../shared/vault-details-ui';
 
 type DocumentDetails = UserDocument & {
   document_number?: string;
@@ -62,20 +60,6 @@ function getCustomMetadataEntries(metadata: Record<string, unknown> | null | und
     .filter((item) => item.value.length > 0);
 }
 
-function getCategoryBadgeClass(category: string) {
-  if (category === 'personal') return 'bg-sky-500/15 text-sky-600 border-sky-500/30';
-  if (category === 'professional') return 'bg-blue-500/15 text-blue-600 border-blue-500/30';
-  if (category === 'education') return 'bg-violet-500/15 text-violet-600 border-violet-500/30';
-  if (category === 'health') return 'bg-rose-500/15 text-rose-600 border-rose-500/30';
-  if (category === 'financial') return 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30';
-  if (category === 'legal') return 'bg-amber-500/15 text-amber-600 border-amber-500/30';
-  if (category === 'family') return 'bg-cyan-500/15 text-cyan-600 border-cyan-500/30';
-  if (category === 'vehicle') return 'bg-red-500/15 text-red-600 border-red-500/30';
-  if (category === 'travel') return 'bg-purple-500/15 text-purple-600 border-purple-500/30';
-
-  return 'bg-muted text-text-subtle border-border';
-}
-
 export function DocumentDetailsCard({
   document,
   showActions = false,
@@ -86,98 +70,144 @@ export function DocumentDetailsCard({
   const title = getDocumentDisplayTypeLabel(document.document_type, document.metadata);
   const documentNumber = document.document_number || document.masked_number;
   const category = String(document.category ?? 'other');
-  const fields: VaultDetailsFieldDescriptor[] = [
-    {
-      key: 'category',
-      label: 'Category',
-      children: (
-        <span
-          className={cn(
-            'mt-1 inline-flex rounded-full border px-2 py-0.5 text-xs font-medium capitalize',
-            getCategoryBadgeClass(category),
-          )}
-        >
-          {getDocumentCategoryLabel(category)}
-        </span>
-      ),
-    },
-    {
-      key: 'document-number',
-      label: 'Document number',
-      value: documentNumber,
-    },
-    {
-      key: 'name-on-document',
-      label: 'Name on document',
-      value: document.name_on_document || 'N/A',
-    },
+  const theme = getDocumentPassTheme(document.document_type);
+  const PassIcon = theme.icon;
+  const isPassport = document.document_type === DocumentTypeCode.PASSPORT;
+  const labelClass = isPassport ? 'text-amber-100/70' : 'text-slate-600 dark:text-slate-300';
+  const fields = [
     {
       key: 'issued-date',
       label: 'Issued date',
       value: getMetadataText(document.metadata, 'issued_date'),
-      hidden: !getMetadataText(document.metadata, 'issued_date'),
     },
     {
       key: 'expiry-date',
       label: 'Expiry date',
       value: getMetadataText(document.metadata, 'expiry_date'),
-      hidden: !getMetadataText(document.metadata, 'expiry_date'),
     },
     {
       key: 'guardian-name',
       label: 'Guardian name',
       value: getMetadataText(document.metadata, 'guardian_name'),
-      hidden: !getMetadataText(document.metadata, 'guardian_name'),
     },
-    {
-      key: 'address',
-      label: 'Address',
-      value: getMetadataText(document.metadata, 'address'),
-      hidden: !getMetadataText(document.metadata, 'address'),
-    },
+    { key: 'address', label: 'Address', value: getMetadataText(document.metadata, 'address') },
     {
       key: 'other-details',
       label: 'Other details',
       value: getMetadataText(document.metadata, 'other_details'),
-      preserveWhitespace: true,
-      hidden: !getMetadataText(document.metadata, 'other_details'),
     },
     {
       key: 'verified-at',
       label: 'Verified at',
       value: document.verified_at ? formatDateTime(document.verified_at) : '',
-      hidden: !document.verified_at,
     },
     {
       key: 'expires-at',
       label: 'Expires at',
       value: document.expires_at ? formatDateTime(document.expires_at) : '',
-      hidden: !document.expires_at,
     },
-  ];
-  const customMetadataFields: VaultDetailsFieldDescriptor[] = customMetadata.map((item) => ({
-    key: item.key,
-    label: item.label,
-    value: item.value,
-    preserveWhitespace: true,
-  }));
+    ...customMetadata,
+  ].filter((field) => field.value);
 
   return (
-    <VaultDetailsCard
-      title={title}
-      subtitle={`Updated ${formatDateTime(document.updated_at)}`}
-      className={className}
-    >
-      <VaultDetailsFieldList fields={fields} />
-
-      {customMetadata.length > 0 ? (
-        <div className='space-y-2'>
-          <p className='text-xs font-medium text-text-subtle'>Custom fields</p>
-          <VaultDetailsFieldList fields={customMetadataFields} />
+    <div className={cn('mx-auto w-full max-w-120 space-y-3', className)}>
+      <article className='overflow-hidden rounded-2xl border border-white/15 shadow-xl'>
+        <div className={cn('bg-linear-to-br px-5 py-5 text-white', theme.header)}>
+          <div className='flex items-center justify-between gap-3'>
+            <div className='flex min-w-0 items-center gap-3'>
+              <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15'>
+                <PassIcon aria-hidden='true' className='h-6 w-6' />
+              </span>
+              <div className='min-w-0'>
+                <p className='text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80'>
+                  Wallet pass
+                </p>
+                <h2 className='break-words text-lg font-semibold leading-tight'>{title}</h2>
+              </div>
+            </div>
+            <span className='shrink-0 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-semibold'>
+              {getDocumentCategoryLabel(category)}
+            </span>
+          </div>
         </div>
-      ) : null}
+        <div aria-hidden='true' className={cn('h-1 bg-linear-to-r', theme.accent)} />
+        <div
+          className={cn(
+            'relative min-h-80 overflow-hidden p-5 text-slate-950 dark:text-slate-100 sm:min-h-96',
+            theme.body,
+            isPassport && 'text-amber-50 dark:text-amber-50',
+          )}
+        >
+          <PassIcon
+            aria-hidden='true'
+            className='pointer-events-none absolute -right-6 bottom-0 h-40 w-40 opacity-[0.05]'
+          />
+          <div className='relative space-y-6'>
+            <PassField
+              label='Name on document'
+              value={document.name_on_document || 'N/A'}
+              labelClass={labelClass}
+              prominent
+            />
+            <div className='grid grid-cols-2 gap-x-4 gap-y-5'>
+              <PassField label='Document number' value={documentNumber} labelClass={labelClass} />
+              {fields.map((field) => (
+                <PassField
+                  key={field.key}
+                  label={field.label}
+                  value={field.value}
+                  labelClass={labelClass}
+                />
+              ))}
+            </div>
+            <p className={cn('text-xs', labelClass)}>
+              Updated {formatDateTime(document.updated_at)}
+            </p>
+          </div>
+        </div>
+      </article>
 
-      {showActions && actions ? <div className='pt-2 grid gap-2 grid-cols-3'>{actions}</div> : null}
-    </VaultDetailsCard>
+      {showActions && actions ? <div className='grid grid-cols-3 gap-2'>{actions}</div> : null}
+    </div>
+  );
+}
+
+function PassField({
+  label,
+  value,
+  labelClass,
+  prominent = false,
+}: {
+  label: string;
+  value: string;
+  labelClass: string;
+  prominent?: boolean;
+}) {
+  return (
+    <div className='min-w-0'>
+      <div className='flex items-center gap-1'>
+        <p className={cn('text-[10px] font-semibold uppercase tracking-[0.14em]', labelClass)}>
+          {label}
+        </p>
+        {value && (
+          <CopyButton
+            value={value}
+            label={label}
+            className={cn(
+              'inline-flex h-7 w-7 items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/10',
+              labelClass,
+            )}
+            showStatusIcon
+            copyIconClassName='h-3.5 w-3.5'
+            checkIconClassName='h-3.5 w-3.5 text-green-600'
+          />
+        )}
+      </div>
+      <p
+        className={cn('break-words whitespace-pre-wrap text-sm font-medium', prominent && 'text-2xl')}
+      >
+        {value}
+      </p>
+    </div>
   );
 }

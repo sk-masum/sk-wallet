@@ -30,7 +30,7 @@ describe('validateCardForm', () => {
     expect(error).toBeNull();
   });
 
-  it('rejects RuPay card numbers with invalid prefix', () => {
+  it('accepts card numbers regardless of the selected network prefix', () => {
     const error = validateCardForm(
       buildInput({
         network: CardNetwork.RUPAY,
@@ -38,10 +38,10 @@ describe('validateCardForm', () => {
       }),
     );
 
-    expect(error).toBe('Card number is invalid for the selected network.');
+    expect(error).toBeNull();
   });
 
-  it('rejects Visa numbers that do not match Visa pattern', () => {
+  it('accepts a number that does not match the selected network', () => {
     const error = validateCardForm(
       buildInput({
         network: CardNetwork.VISA,
@@ -49,7 +49,7 @@ describe('validateCardForm', () => {
       }),
     );
 
-    expect(error).toBe('Card number is invalid for the selected network.');
+    expect(error).toBeNull();
   });
 
   it('accepts valid Visa number', () => {
@@ -61,5 +61,26 @@ describe('validateCardForm', () => {
     );
 
     expect(error).toBeNull();
+  });
+
+  it('accepts 19 digits for Amex while retaining its CVV validation', () => {
+    const error = validateCardForm(
+      buildInput({
+        network: CardNetwork.AMEX,
+        number: '4111 1111 1111 1111 111',
+        cvv: '1234',
+      }),
+    );
+
+    expect(error).toBeNull();
+  });
+
+  it('still rejects card numbers outside the supported length', () => {
+    expect(validateCardForm(buildInput({ number: '123456789012' }))).toBe(
+      'Card number must contain 13 to 19 digits.',
+    );
+    expect(validateCardForm(buildInput({ number: '12345678901234567890' }))).toBe(
+      'Card number must contain 13 to 19 digits.',
+    );
   });
 });

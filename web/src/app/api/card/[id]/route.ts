@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
-import { card } from '@/db/schema';
+import { and, eq, getTableColumns } from 'drizzle-orm';
+import { card, card_provider } from '@/db/schema';
 import type { Db } from '@/db/client';
 
 import {
@@ -75,8 +75,9 @@ async function ensureOwnedCardExists({ cardId, userId, db }: OwnedCardRouteConte
 export async function GET(_request: Request, { params }: Params) {
   return withOwnedCardRouteContext(params, async ({ cardId, userId, db }) => {
     const data = await db
-      .select()
+      .select({ ...getTableColumns(card), provider: card_provider.name })
       .from(card)
+      .leftJoin(card_provider, eq(card.provider_id, card_provider.id))
       .where(and(eq(card.id, cardId), eq(card.owner_id, userId)))
       .limit(1)
       .then((result) => (result.length > 0 ? result[0] : null));

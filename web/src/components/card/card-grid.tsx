@@ -4,13 +4,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { CardFace } from '@/components/card/card-face';
+import { CardStatusSelect } from '@/components/card/card-status-select';
 import { DeleteConfirmDialog } from '@/components/shared/delete-confirm-dialog';
 import { DetailDialogContent } from '@/components/shared/detail-dialog-content';
-import { Dialog } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogDescription,
+  DialogTitle,
+  ResponsiveDialogContent,
+} from '@/components/ui/dialog';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isCardStatus } from '@/constants/card/status';
-import type { WalletCard } from '@/models/card';
+import type { CardStatus, WalletCard } from '@/models/card';
 import { clientApiDelete, clientApiPatch } from '@/lib/api/client';
+import { useCardVaultStore } from '@/lib/stores/card-vault-store';
 import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { resolveNetworkLabel } from '@/utils/card/network';
@@ -31,30 +39,22 @@ export function CardGrid({ cards, groupBy = 'none' }: CardGridProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [showCardNumber, setShowCardNumber] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<CardStatus>('active');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState<
-    'active' | 'inactive' | 'blocked' | 'replaced'
-  >('active');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const updateCardStatus = useCardVaultStore((state) => state.updateCardStatus);
 
   useEffect(() => {
     setShowCardNumber(false);
     setConfirmDeleteOpen(false);
+    setStatusDialogOpen(false);
   }, [selectedCardId]);
 
   const selectedCard = useMemo(
     () => cards.find((card) => String(card.id) === selectedCardId) ?? null,
     [cards, selectedCardId],
   );
-
-  useEffect(() => {
-    if (!selectedCard) return;
-
-    const rawStatus = String(selectedCard.status ?? '')
-      .trim()
-      .toLowerCase();
-    setSelectedStatus(isCardStatus(rawStatus) ? rawStatus : 'active');
-  }, [selectedCard]);
 
   const groupedCards = useMemo(() => {
     if (groupBy === 'none') {
@@ -129,20 +129,33 @@ export function CardGrid({ cards, groupBy = 'none' }: CardGridProps) {
     }
   };
 
+  const toggleNumberVisibility = () => {
+    setShowCardNumber((prev) => !prev);
+  };
+
+  const openStatusDialog = () => {
+    if (!selectedCard) return;
+    const status = String(selectedCard.status ?? '').trim().toLowerCase();
+    setSelectedStatus(isCardStatus(status) ? status : 'active');
+    setStatusDialogOpen(true);
+  };
+
   const handleStatusUpdate = async () => {
     if (!selectedCardId || isUpdatingStatus) return;
 
     setIsUpdatingStatus(true);
     try {
-      const { response, data } = await clientApiPatch<{ success?: boolean; error?: string }>(
+      const { response, data } = await clientApiPatch<{ error?: string }>(
         `/api/card/${selectedCardId}`,
         { status: selectedStatus },
       );
-
       if (!response.ok) {
-        throw new Error(data?.error || 'Status update failed');
+        showToast({ message: data?.error || 'Unable to update card status.', variant: 'error' });
+        return;
       }
 
+      updateCardStatus(selectedCardId, selectedStatus);
+      setStatusDialogOpen(false);
       showToast({ message: 'Card status updated successfully.', variant: 'success' });
       router.refresh();
     } catch {
@@ -150,10 +163,6 @@ export function CardGrid({ cards, groupBy = 'none' }: CardGridProps) {
     } finally {
       setIsUpdatingStatus(false);
     }
-  };
-
-  const toggleNumberVisibility = () => {
-    setShowCardNumber((prev) => !prev);
   };
 
   return (
@@ -250,23 +259,61 @@ export function CardGrid({ cards, groupBy = 'none' }: CardGridProps) {
               isMobile && 'rounded-none',
             )}
           >
+            <DialogTitle className='sr-only'>
+              {selectedCard.card_name?.trim() || 'Card'} details
+            </DialogTitle>
             <CardDetail
               selectedCard={selectedCard}
               showCardNumber={showCardNumber}
               toggleNumberVisibility={toggleNumberVisibility}
-              isUpdatingStatus={isUpdatingStatus}
+              openStatusDialog={openStatusDialog}
               isDeleting={isDeleting}
               setConfirmDeleteOpen={setConfirmDeleteOpen}
               hydrated={hydrated}
               isFavorite={isFavorite}
               toggleFavorite={toggleFavorite}
               router={router}
-              selectedStatus={selectedStatus}
-              setSelectedStatus={setSelectedStatus}
-              handleStatusUpdate={handleStatusUpdate}
             />
           </DetailDialogContent>
         ) : null}
+      </Dialog>
+      <Dialog
+        open={statusDialogOpen}
+        onOpenChange={(open) => !isUpdatingStatus && setStatusDialogOpen(open)}
+      >
+        <ResponsiveDialogContent className='max-w-sm' showCloseButton={false}>
+          <div className='space-y-4'>
+            <div className='space-y-1'>
+              <DialogTitle>Update card status</DialogTitle>
+              <DialogDescription>Choose the current status for this card.</DialogDescription>
+            </div>
+            <CardStatusSelect
+              value={selectedStatus}
+              onStatusChange={setSelectedStatus}
+              ariaLabel='Card status'
+              triggerClassName='w-full'
+              disabled={isUpdatingStatus}
+            />
+            <div className='flex justify-end gap-2'>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => setStatusDialogOpen(false)}
+                disabled={isUpdatingStatus}
+              >
+                Cancel
+              </Button>
+              <Button
+                type='button'
+                variant='primary'
+                onClick={handleStatusUpdate}
+                disabled={isUpdatingStatus}
+              >
+                {isUpdatingStatus ? 'Updating...' : 'Update status'}
+              </Button>
+            </div>
+          </div>
+        </ResponsiveDialogContent>
       </Dialog>
       <DeleteConfirmDialog
         open={confirmDeleteOpen}

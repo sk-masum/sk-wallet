@@ -10,7 +10,11 @@ import { Select } from '@/components/ui/select';
 import { CardFace } from '@/components/card/card-face';
 import { CardNumberInput } from '@/components/card/card-number-input';
 import { CvvOtpInput } from '@/components/card/cvv-otp-input';
-import { useCardCreatorV2, type CardCreatorV2State } from '@/hooks/use-card-creator-v2';
+import {
+  useCardCreatorV2,
+  type CardCreatorV2State,
+  type CardCreatorV2Submission,
+} from '@/hooks/use-card-creator-v2';
 import { CARD_NETWORK_FORM_OPTIONS } from '@/utils/card/network';
 import { getCardThemes } from '@/utils/card/theme';
 import { CARD_PATTERNS } from '@/constants/card/patterns';
@@ -19,7 +23,7 @@ import { cn } from '@/lib/utils';
 import type { WalletCard } from '@/models/card';
 
 export type InteractiveCardFormProps = {
-  onSubmit: (data: CardCreatorV2State) => Promise<void>;
+  onSubmit: (data: CardCreatorV2Submission) => Promise<void>;
   isSubmitting?: boolean;
 };
 
@@ -142,13 +146,13 @@ export function InteractiveCardForm({
     }
 
     try {
-      await onSubmit(cardForm.getFormData());
+      await onSubmit({ ...cardForm.getFormData(), tags: [] });
     } catch (error) {
       console.error('Card creation error:', error);
     }
   };
 
-  const hasErrors = Object.keys(cardForm.errors).length > 0;
+  const hasErrors = Object.values(cardForm.errors).some(Boolean);
   const isFormInvalid = isSubmitting || hasErrors;
 
   return (
@@ -532,21 +536,15 @@ export function InteractiveCardForm({
       </div>
 
       {/* Submit button */}
-      <div className="mt-8 flex gap-3">
+      <div className="mt-8">
         <Button
           type="submit"
+          variant="primaryCta"
+          size="mdWide"
           disabled={isFormInvalid}
           className="min-w-[200px]"
         >
           {isSubmitting ? 'Creating Card...' : 'Create Card'}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => cardForm.reset()}
-          disabled={isSubmitting}
-        >
-          Clear
         </Button>
       </div>
 

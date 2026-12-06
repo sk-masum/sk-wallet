@@ -14,24 +14,20 @@ type CardNumberInputProps = {
   onChange?: (value: string) => void;
 };
 
-function getMaxDigits(network?: number | string) {
-  return Number(network) === CardNetwork.AMEX ? 15 : 19;
-}
-
-function normalizeDigits(value: string, network?: number | string) {
-  return value.replace(/\D/g, '').slice(0, getMaxDigits(network));
+function normalizeDigits(value: string) {
+  return value.replace(/\D/g, '').slice(0, 19);
 }
 
 function formatAmexCardNumber(digits: string) {
   const part1 = digits.slice(0, 4);
   const part2 = digits.slice(4, 10);
-  const part3 = digits.slice(10, 15);
+  const part3 = digits.slice(10);
 
   return [part1, part2, part3].filter(Boolean).join(' - ');
 }
 
 function formatCardNumber(value: string, network?: number | string) {
-  const digits = normalizeDigits(value, network);
+  const digits = normalizeDigits(value);
 
   if (Number(network) === CardNetwork.AMEX) {
     return formatAmexCardNumber(digits);
@@ -51,10 +47,7 @@ export function CardNumberInput({
   required = false,
   onChange,
 }: CardNumberInputProps) {
-  const defaultDigits = useMemo(
-    () => normalizeDigits(defaultValue, network),
-    [defaultValue, network],
-  );
+  const defaultDigits = useMemo(() => normalizeDigits(defaultValue), [defaultValue]);
   const [displayValue, setDisplayValue] = useState(formatCardNumber(defaultDigits, network));
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -75,7 +68,6 @@ export function CardNumberInput({
   }, [defaultDigits, network]);
 
   const isAmex = Number(network) === CardNetwork.AMEX;
-  const maxLength = isAmex ? 21 : 39;
   const placeholder = isAmex ? '1234 - 567890 - 12345' : '1234 - 5678 - 9012 - 3456';
 
   return (
@@ -89,7 +81,7 @@ export function CardNumberInput({
         inputMode='numeric'
         autoComplete='cc-number'
         minLength={13}
-        maxLength={maxLength}
+        maxLength={39}
         pattern='[0-9 \-]{13,39}'
         value={displayValue}
         onChange={(event) => {

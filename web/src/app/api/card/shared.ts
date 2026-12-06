@@ -83,20 +83,26 @@ type CardResponseSource = {
   credit_limit: number | null;
   number: string;
   cvv: string;
-  card_provider?: { name: string } | null;
+  tags: string;
+  provider: string | null;
   [key: string]: unknown;
 };
 
 export function mapCardForResponse(card: CardResponseSource) {
+  const tags: unknown = JSON.parse(card.tags);
+  if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === 'string')) {
+    throw new Error('Invalid saved card tags');
+  }
+
   return {
     ...card,
     id: toSafeNumber(card.id),
     provider_id: toSafeNumber(card.provider_id),
-    provider: card.card_provider?.name ?? null,
+    provider: card.provider,
+    tags,
     credit_limit: card.credit_limit,
     number: decodeCardFieldOrEmpty(card.number),
     cvv: decodeCvvFieldOrEmpty(card.cvv),
-    card_provider: undefined,
   };
 }
 

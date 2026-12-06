@@ -1,61 +1,52 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Activity, Eye, EyeOff, SlidersHorizontal } from 'lucide-react';
 import type { WalletCard } from '@/models/card';
 import { Button } from '../ui/button';
 import { responsiveIconSizes } from '../ui/icon-sizes';
 import { CardFace } from './card-face';
 import { cn } from '@/lib/utils';
 import { DialogActions } from '../shared/dialog-actions';
-import { CardStatusSelect } from './card-status-select';
-import type { CardStatus } from '@/models/card';
 import { SURFACE_REVEAL_CLASS } from '@/constants/ui/animation';
 
 interface CardDetailProps {
   selectedCard: WalletCard;
   showCardNumber: boolean;
-  isUpdatingStatus: boolean;
   isDeleting: boolean;
   hydrated: boolean;
   router: { push: (href: string) => void };
-  selectedStatus: CardStatus;
   toggleNumberVisibility: () => void;
+  openStatusDialog: () => void;
   setConfirmDeleteOpen: (open: boolean) => void;
   isFavorite: (itemId: string) => boolean;
   toggleFavorite: (itemId: string) => void;
-  setSelectedStatus: (status: CardStatus) => void;
-  handleStatusUpdate: () => void;
 }
 
 export function CardDetail({
   selectedCard,
   showCardNumber,
   toggleNumberVisibility,
-  isUpdatingStatus,
+  openStatusDialog,
   isDeleting,
   setConfirmDeleteOpen,
   hydrated,
   isFavorite,
   toggleFavorite,
   router,
-  selectedStatus,
-  setSelectedStatus,
-  handleStatusUpdate,
 }: CardDetailProps) {
   return (
-    <div>
-      <CardFace
-        card={selectedCard}
-        showCardNumber={showCardNumber}
-        showCreditLimit
-        expiryAlignStart
-        className='rounded-b-none'
-        allowCopyNumber
-        allowCopyExpiry
-        allowCopyCvv
-      />
-
-      <div className='-mt-px rounded-b-2xl border border-t-0 border-border/65 bg-linear-to-b from-background/94 to-muted/35 px-3 pb-3 pt-2.5 backdrop-blur-md sm:px-4 sm:pb-4 sm:pt-3'>
+    <div className='mx-auto w-full max-w-120 space-y-3'>
+      <article className='overflow-hidden rounded-2xl border border-white/15 shadow-xl'>
+        <CardFace
+          card={selectedCard}
+          showCardNumber={showCardNumber}
+          showCreditLimit
+          expiryAlignStart
+          className='min-h-80 rounded-none border-0 shadow-none sm:min-h-96'
+          allowCopyNumber
+          allowCopyExpiry
+          allowCopyCvv
+        />
         {selectedCard.billing_date != null || selectedCard.payment_date != null ? (
-          <div className='mb-2.5 grid grid-cols-2 gap-2 rounded-xl border border-border/60 bg-background/80 px-3 py-2 text-xs'>
+          <div className='grid grid-cols-2 gap-2 bg-background/95 px-5 py-4 text-xs'>
             <div>
               <p className='text-[11px] font-semibold tracking-[0.08em] text-text-subtle uppercase'>
                 Billing date
@@ -74,66 +65,67 @@ export function CardDetail({
             </div>
           </div>
         ) : null}
+      </article>
 
-        <div className={cn('grid grid-cols-4 gap-2', SURFACE_REVEAL_CLASS)}>
-          <Button
-            type='button'
-            variant='action'
-            size='action'
-            onClick={() => toggleNumberVisibility()}
-            disabled={isUpdatingStatus || isDeleting}
-          >
-            {showCardNumber ? (
-              <EyeOff className={cn(responsiveIconSizes.action, 'text-text-subtle')} />
-            ) : (
-              <Eye className={cn(responsiveIconSizes.action, 'text-text-subtle')} />
-            )}
-          </Button>
-          <DialogActions
-            handleToggleFavorite={() => {
-              if (!selectedCard) return;
-              toggleFavorite(`card:${selectedCard.id}`);
-            }}
-            handleEdit={() => {
-              if (!selectedCard) return;
-              router.push(`/card/${selectedCard.id}`);
-            }}
-            handleDelete={() => setConfirmDeleteOpen(true)}
-            isProcessing={isUpdatingStatus || isDeleting}
-            isSelectedFavorite={selectedCard && hydrated && isFavorite(`card:${selectedCard.id}`)}
-          />
-        </div>
-
-        <div
-          className={cn(
-            'mt-2.5 border-t border-border/55 pt-2.5 sm:mt-3 sm:pt-3',
-            SURFACE_REVEAL_CLASS,
-          )}
+      <div className={cn('grid grid-cols-3 gap-2', SURFACE_REVEAL_CLASS)}>
+        <Button
+          type='button'
+          variant='action'
+          size='action'
+          onClick={() => toggleNumberVisibility()}
+          disabled={isDeleting}
+          aria-label={showCardNumber ? 'Hide card number' : 'Show card number'}
+          aria-pressed={showCardNumber}
+          className='min-h-24 flex-col items-start justify-between gap-3 p-3'
         >
-          <div className='space-y-2 rounded-xl border border-border/60 bg-background/75 p-4'>
-            <p className='text-[11px] font-semibold tracking-[0.08em] text-text-subtle uppercase'>
-              Card status
-            </p>
-            <div className='flex gap-2 flex-row sm:items-center'>
-              <CardStatusSelect
-                value={selectedStatus}
-                onStatusChange={setSelectedStatus}
-                disabled={isUpdatingStatus || isDeleting}
-                triggerClassName='h-10 flex-1 rounded-lg border border-border/65 bg-background px-3 text-sm'
-              />
-              <Button
-                type='button'
-                variant='neutral'
-                size='md'
-                className='rounded-lg'
-                onClick={handleStatusUpdate}
-                disabled={isUpdatingStatus || isDeleting}
-              >
-                {isUpdatingStatus ? 'Updating...' : 'Update status'}
-              </Button>
-            </div>
-          </div>
-        </div>
+          {showCardNumber ? (
+            <EyeOff className={cn(responsiveIconSizes.action, 'text-text-subtle')} />
+          ) : (
+            <Eye className={cn(responsiveIconSizes.action, 'text-text-subtle')} />
+          )}
+          <span className='whitespace-normal text-left text-xs'>
+            {showCardNumber ? 'Hide number' : 'Show number'}
+          </span>
+        </Button>
+        <Button
+          type='button'
+          variant='action'
+          size='action'
+          onClick={() => router.push(`/card/${selectedCard.id}/additional`)}
+          disabled={isDeleting}
+          aria-label='Manage additional card details'
+          title='Manage additional card details'
+          className='min-h-24 flex-col items-start justify-between gap-3 p-3'
+        >
+          <SlidersHorizontal className={cn(responsiveIconSizes.action, 'text-text-subtle')} />
+          <span className='whitespace-normal text-left text-xs'>Additional details</span>
+        </Button>
+        <Button
+          type='button'
+          variant='action'
+          size='action'
+          onClick={openStatusDialog}
+          disabled={isDeleting}
+          className='min-h-24 flex-col items-start justify-between gap-3 p-3'
+        >
+          <Activity className={cn(responsiveIconSizes.action, 'text-text-subtle')} />
+          <span className='whitespace-normal text-left text-xs'>Card status</span>
+        </Button>
+        <DialogActions
+          layout='tiles'
+          deleteLabel='Archive'
+          handleToggleFavorite={() => {
+            if (!selectedCard) return;
+            toggleFavorite(`card:${selectedCard.id}`);
+          }}
+          handleEdit={() => {
+            if (!selectedCard) return;
+            router.push(`/card/${selectedCard.id}`);
+          }}
+          handleDelete={() => setConfirmDeleteOpen(true)}
+          isProcessing={isDeleting}
+          isSelectedFavorite={selectedCard && hydrated && isFavorite(`card:${selectedCard.id}`)}
+        />
       </div>
     </div>
   );
