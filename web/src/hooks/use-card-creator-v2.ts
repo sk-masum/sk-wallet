@@ -88,7 +88,7 @@ const DEFAULT_STATE: CardCreatorV2State = {
   network: CardNetwork.VISA,
   cardNumber: '',
   expiryMonth: 0,
-  expiryYear: new Date().getFullYear(),
+  expiryYear: 0,
   cvv: '',
   holderName: '',
   colorName: CARD_THEMES[0]?.colorName ?? 'Blue Indigo',

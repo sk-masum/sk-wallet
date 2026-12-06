@@ -178,16 +178,12 @@ export function validateCardFormFields(input: CardFormValidationInput): CardForm
   }
 
   const creditLimitRaw = String(input.creditLimitRaw ?? '').trim();
-  if (input.cardType === 'credit') {
-    if (!creditLimitRaw) {
-      errors.credit_limit = 'Credit limit is required for credit cards.';
-    } else {
-      const normalizedCreditLimit = Number(creditLimitRaw.replace(/,/g, ''));
-      if (!Number.isFinite(normalizedCreditLimit) || normalizedCreditLimit <= 0) {
-        errors.credit_limit = 'Credit limit must be a positive number.';
-      } else if (normalizedCreditLimit > 99999999) {
-        errors.credit_limit = 'Credit limit is too large.';
-      }
+  if (input.cardType === 'credit' && creditLimitRaw.length > 0) {
+    const normalizedCreditLimit = Number(creditLimitRaw.replace(/,/g, ''));
+    if (!Number.isFinite(normalizedCreditLimit) || normalizedCreditLimit <= 0) {
+      errors.credit_limit = 'Credit limit must be a positive number.';
+    } else if (normalizedCreditLimit > 99999999) {
+      errors.credit_limit = 'Credit limit is too large.';
     }
   }
 
