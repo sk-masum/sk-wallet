@@ -2,9 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -16,18 +16,27 @@ import {
 import { CardFace } from '@/components/card/card-face';
 import { CardNumberInput } from '@/components/card/card-number-input';
 import { CvvOtpInput } from '@/components/card/cvv-otp-input';
-import { useCardCreatorV2, type CardCreatorV2State } from '@/hooks/use-card-creator-v2';
+import {
+  useCardCreatorV2,
+  type CardCreatorV2Result,
+  type CardCreatorV2Submission,
+  type CardCreatorV2State,
+} from '@/hooks/use-card-creator-v2';
 import { CARD_NETWORK_FORM_OPTIONS } from '@/utils/card/network';
 import { getCardThemes, buildCardAppearance } from '@/utils/card/theme';
 import { CARD_PATTERNS } from '@/constants/card/patterns';
 import { MONTH_OPTIONS } from '@/constants/card/month-options';
 import { getExpectedCvvLength } from '@/utils/card/validation';
+import { parseCardTags } from '@/utils/card/form-data';
 import { cn } from '@/lib/utils';
+import { showToast } from '@/lib/toast';
 import type { WalletCard } from '@/models/card';
 
 export type QuickAddFormProps = {
-  onSubmit: (data: CardCreatorV2State) => Promise<void>;
+  onSubmit: (data: CardCreatorV2Submission) => Promise<void | CardCreatorV2Result>;
   isSubmitting?: boolean;
+  initialValues?: Partial<CardCreatorV2State> & { tags?: string[] };
+  submitLabel?: string;
 };
 
 /**
@@ -158,9 +167,18 @@ function ZoneSection({
 export function QuickAddForm({
   onSubmit,
   isSubmitting = false,
+  initialValues,
+  submitLabel,
 }: QuickAddFormProps) {
-  const cardForm = useCardCreatorV2();
+  const router = useRouter();
+  const cardForm = useCardCreatorV2({
+    initialValues,
+    persistSession: !initialValues,
+  });
+  const [tags, setTags] = useState(initialValues?.tags?.join(', ') ?? '');
   const [isFlipped, setIsFlipped] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const previewCard = useMemo(() => buildPreviewCard(cardForm), [cardForm]);
   const yearOptions = useMemo(() => getYearOptions(), []);
   const themes = useMemo(() => getCardThemes(), []);
@@ -172,23 +190,47 @@ export function QuickAddForm({
    */
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting || isSaving) return;
+    setSubmitError('');
 
     if (!cardForm.validateAll()) {
       return;
     }
 
+    setIsSaving(true);
     try {
-      await onSubmit(cardForm.getFormData());
-    } catch (error) {
-      console.error('Card creation error:', error);
+      const result = await onSubmit({
+        ...cardForm.getFormData(),
+        tags: parseCardTags(tags),
+      });
+      if (result && !result.success) {
+        setSubmitError(result.error);
+      } else if (result?.success) {
+        cardForm.reset();
+        showToast({ message: 'Card created successfully.', variant: 'success' });
+        if (window.history.length > 1) {
+          router.back();
+        } else {
+          router.replace('/card');
+        }
+      }
+    } catch {
+      const message = 'Unable to save card. Please try again.';
+      setSubmitError(message);
+      showToast({ message, variant: 'error' });
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const hasErrors = Object.keys(cardForm.errors).length > 0;
-  const isFormInvalid = isSubmitting || hasErrors;
+  const hasErrors = Object.values(cardForm.errors).some(Boolean);
+  const isFormInvalid = isSubmitting || isSaving;
+  const isEditing = Boolean(initialValues);
+  const resolvedSubmitLabel = submitLabel ?? (isEditing ? 'Update Card' : 'Create Card');
+  const submittingLabel = isEditing ? 'Updating Card...' : 'Creating Card...';
 
   return (
-    <form onSubmit={handleSubmit} className="w-full">
+    <form onSubmit={handleSubmit} noValidate className="w-full">
       {/* 3D Flip Card Container */}
       <div className="mb-6 h-80 perspective">
         <style>{`
@@ -502,20 +544,26 @@ export function QuickAddForm({
       <div className="mt-8 flex gap-3">
         <Button
           type="submit"
+          variant="primaryCta"
+          size="mdWide"
+          className="w-full"
           disabled={isFormInvalid}
-          className="min-w-[200px]"
         >
-          {isSubmitting ? 'Creating Card...' : 'Create Card'}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => cardForm.reset()}
-          disabled={isSubmitting}
-        >
-          Clear
+          {isFormInvalid ? submittingLabel : resolvedSubmitLabel}
         </Button>
       </div>
+      {(hasErrors || submitError) && (
+        <div role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700 dark:border-red-700 dark:bg-red-900/20 dark:text-red-300">
+          {submitError && <p>{submitError}</p>}
+          {hasErrors && (
+            <ul className="space-y-1">
+              {Object.entries(cardForm.errors).map(([field, error]) =>
+                error ? <li key={field}>{error}</li> : null,
+              )}
+            </ul>
+          )}
+        </div>
+      )}
     </form>
   );
 }

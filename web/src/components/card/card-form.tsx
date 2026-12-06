@@ -17,7 +17,6 @@ import { CardNumberInput } from '@/components/card/card-number-input';
 import { CvvOtpInput } from '@/components/card/cvv-otp-input';
 import { CARD_PATTERNS, getRandomCardPatternKey } from '@/constants/card/patterns';
 import { CARD_TAG_SUGGESTIONS } from '@/constants/card/tags';
-import { CardNetwork } from '@/models/card';
 import {
   entityFormActionsDividerClass,
   entityFormControlClass,
@@ -61,23 +60,6 @@ function mergeProviderOptions(existing: string[], additions: string[]) {
   }
 
   return Array.from(unique.values()).sort((a, b) => a.localeCompare(b));
-}
-
-function getExpectedCardNumberLengths(network: string) {
-  const normalizedNetwork = Number(network);
-
-  if (normalizedNetwork === CardNetwork.AMEX) return [15];
-  if (normalizedNetwork === CardNetwork.MASTERCARD) return [16];
-  if (normalizedNetwork === CardNetwork.RUPAY) return [16, 19];
-  if (normalizedNetwork === CardNetwork.VISA) return [13, 16, 19];
-
-  return [13, 14, 15, 16, 17, 18, 19];
-}
-
-function formatExpectedLengthsLabel(lengths: number[]) {
-  if (lengths.length === 1) return `${lengths[0]} digits`;
-  if (lengths.length === 2) return `${lengths[0]} or ${lengths[1]} digits`;
-  return `${lengths[0]}-${lengths[lengths.length - 1]} digits`;
 }
 
 type CardFormValues = {
@@ -180,25 +162,21 @@ export function CardForm({
   }, [values.provider]);
   const [providerOptions, setProviderOptions] = useState(initialProviderOptions);
   const cardNumberDigitsCount = useMemo(() => numberValue.replace(/\D/g, '').length, [numberValue]);
-  const expectedCardNumberLengths = useMemo(
-    () => getExpectedCardNumberLengths(selectedNetwork),
-    [selectedNetwork],
-  );
   const isCardNumberLengthMatch = useMemo(
-    () => expectedCardNumberLengths.includes(cardNumberDigitsCount),
-    [expectedCardNumberLengths, cardNumberDigitsCount],
+    () => cardNumberDigitsCount >= 13 && cardNumberDigitsCount <= 19,
+    [cardNumberDigitsCount],
   );
   const cardNumberMatchHint = useMemo(() => {
     if (cardNumberDigitsCount === 0) {
-      return `Expected: ${formatExpectedLengthsLabel(expectedCardNumberLengths)}`;
+      return 'Expected: 13-19 digits';
     }
 
     if (isCardNumberLengthMatch) {
       return `Length matched (${cardNumberDigitsCount} digits)`;
     }
 
-    return `Entered ${cardNumberDigitsCount} digits. Expected: ${formatExpectedLengthsLabel(expectedCardNumberLengths)}`;
-  }, [cardNumberDigitsCount, expectedCardNumberLengths, isCardNumberLengthMatch]);
+    return `Entered ${cardNumberDigitsCount} digits. Expected: 13-19 digits`;
+  }, [cardNumberDigitsCount, isCardNumberLengthMatch]);
 
   useEffect(() => {
     let ignore = false;

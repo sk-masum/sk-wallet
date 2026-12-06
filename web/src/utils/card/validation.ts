@@ -37,59 +37,6 @@ export type CardFormFieldErrors = Partial<{
   cvv: string;
 }>;
 
-export function luhnCheck(rawValue: string) {
-  const digitsOnly = rawValue.replace(/\D/g, '');
-
-  if (!/^\d{13,19}$/.test(digitsOnly)) {
-    return false;
-  }
-
-  let sum = 0;
-  let shouldDouble = false;
-
-  for (let i = digitsOnly.length - 1; i >= 0; i -= 1) {
-    let digit = digitsOnly.charCodeAt(i) - 48;
-
-    if (shouldDouble) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-
-    sum += digit;
-    shouldDouble = !shouldDouble;
-  }
-
-  return sum % 10 === 0;
-}
-
-function validateByNetwork(network: CardNetwork, digitsOnly: string) {
-  switch (network) {
-    case CardNetwork.VISA:
-      return /^4\d{12}(\d{3})?(\d{3})?$/.test(digitsOnly);
-    case CardNetwork.MASTERCARD:
-      return /^(5[1-5]\d{14}|2(2[2-9]\d{12}|[3-6]\d{13}|7[01]\d{12}|720\d{12}))$/.test(digitsOnly);
-    case CardNetwork.AMEX:
-      return /^3[47]\d{13}$/.test(digitsOnly);
-    case CardNetwork.RUPAY: {
-      const hasValidPrefix = /^(60|65|81|82|508|353|356|6521)/.test(digitsOnly);
-      const hasValidLength = digitsOnly.length === 16 || digitsOnly.length === 19;
-
-      if (!hasValidPrefix || !hasValidLength) {
-        return false;
-      }
-
-      // Some RuPay BIN test/dev ranges (notably 6521) are rejected by strict Luhn.
-      if (digitsOnly.startsWith('6521')) {
-        return true;
-      }
-
-      return luhnCheck(digitsOnly);
-    }
-    default:
-      return luhnCheck(digitsOnly);
-  }
-}
-
 export function getExpectedCvvLength(network: number) {
   switch (network) {
     case CardNetwork.AMEX:
@@ -219,10 +166,6 @@ export function validateCardFormFields(input: CardFormValidationInput): CardForm
   if (!input.skipCardNumberValidation) {
     if (!/^\d{13,19}$/.test(cardNumberDigits)) {
       errors.number = 'Card number must contain 13 to 19 digits.';
-    }
-
-    if (!errors.number && !validateByNetwork(input.network, cardNumberDigits)) {
-      errors.number = 'Card number is invalid for the selected network.';
     }
   }
 

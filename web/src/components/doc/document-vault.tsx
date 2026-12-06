@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ChevronRight } from 'lucide-react';
 
 import { useDashboardFavorites } from '@/hooks/use-dashboard-favorites';
 import { DocumentDetailsCard } from '@/components/doc/document-details-card';
+import { getDocumentPassTheme } from '@/components/doc/document-pass-theme';
 import NoDocIcon from '@/components/icons/nodoc-icon';
 import { DeleteConfirmDialog } from '@/components/shared/delete-confirm-dialog';
 import { DetailDialogContent } from '@/components/shared/detail-dialog-content';
@@ -13,13 +15,13 @@ import { useDetailsErrorToast } from '@/hooks/use-details-error-toast';
 import { useEntityDetailsDialog } from '@/hooks/use-entity-details-dialog';
 import { useResetStateOnChange } from '@/hooks/use-reset-state-on-change';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogTitle } from '@/components/ui/dialog';
 import { getDocumentCategoryLabel } from '@/constants/document/categories';
 import { clientApiDelete, clientApiGet } from '@/lib/api/client';
 import { selectVisibleDocuments, useDocumentVaultStore } from '@/lib/stores/document-vault-store';
 import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import type { UserDocument } from '@/models/document';
+import { DocumentTypeCode, type UserDocument } from '@/models/document';
 import { getDocumentDisplayTypeLabel } from '@/utils/document/label';
 import { DialogActions } from '../shared/dialog-actions';
 
@@ -27,19 +29,6 @@ type DocumentVaultProps = {
   initialDocuments: UserDocument[];
   initialError?: string;
 };
-
-function getCategoryBadgeClass(category: string) {
-  if (category === 'personal') return 'bg-sky-500/15 text-sky-600 border-sky-500/30';
-  if (category === 'professional') return 'bg-blue-500/15 text-blue-600 border-blue-500/30';
-  if (category === 'education') return 'bg-violet-500/15 text-violet-600 border-violet-500/30';
-  if (category === 'health') return 'bg-rose-500/15 text-rose-600 border-rose-500/30';
-  if (category === 'financial') return 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30';
-  if (category === 'legal') return 'bg-amber-500/15 text-amber-600 border-amber-500/30';
-  if (category === 'family') return 'bg-cyan-500/15 text-cyan-600 border-cyan-500/30';
-  if (category === 'vehicle') return 'bg-red-500/15 text-red-600 border-red-500/30';
-  if (category === 'travel') return 'bg-purple-500/15 text-purple-600 border-purple-500/30';
-  return 'bg-muted text-text-subtle border-border';
-}
 
 function DocumentVaultContent({ initialDocuments, initialError = '' }: DocumentVaultProps) {
   const router = useRouter();
@@ -136,38 +125,105 @@ function DocumentVaultContent({ initialDocuments, initialError = '' }: DocumentV
           ) : null}
         </Card>
       ) : (
-        <div className='vault-list-grid'>
+        <div className='lg:grid lg:grid-cols-2 lg:gap-6'>
           {visibleDocuments.map((doc, index) => {
             const label = getDocumentDisplayTypeLabel(doc.document_type, doc.metadata);
+            const theme = getDocumentPassTheme(doc.document_type);
+            const PassIcon = theme.icon;
+            const isPassport = doc.document_type === DocumentTypeCode.PASSPORT;
 
             return (
               <button
                 key={doc.id}
                 type='button'
-                className={cn('vault-list-item-trigger')}
+                className={cn(
+                  'vault-list-item-trigger group relative block w-full rounded-2xl hover:z-10 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                  index > 0 && '-mt-28 lg:mt-0',
+                )}
                 style={{ animationDelay: `${Math.min(index, 9) * 65}ms` }}
                 onClick={() =>
                   setSelectedItem({ id: doc.id, type: 'document', href: `/doc/${doc.id}` })
                 }
               >
-                <Card className='vault-list-card'>
-                  <CardHeader className='pb-2'>
-                    <CardTitle className='line-clamp-1 text-base'>{label}</CardTitle>
-                  </CardHeader>
-                  <CardContent className='space-y-2 pt-0'>
-                    <p className='font-mono text-sm'>{doc.masked_number}</p>
-                    <div className='flex items-center justify-between gap-2 text-xs text-text-subtle'>
-                      <span className='truncate'>{doc.name_on_document || 'No name set'}</span>
-                      <span
-                        className={cn(
-                          'inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize',
-                          getCategoryBadgeClass(String(doc.category ?? 'other')),
-                        )}
-                      >
+                <Card className='vault-list-card overflow-hidden bg-card'>
+                  <div
+                    className={cn(
+                      'relative overflow-hidden bg-linear-to-br px-4 py-4 text-white',
+                      theme.header,
+                    )}
+                  >
+                    <div className='pointer-events-none absolute -right-8 -top-12 h-32 w-32 rounded-full bg-white/10 blur-2xl' />
+                    <div className='relative flex items-center justify-between gap-3'>
+                      <div className='flex min-w-0 items-center gap-3'>
+                        <span
+                          className={cn(
+                            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
+                            isPassport
+                              ? 'border-amber-200/50 bg-amber-200/10 text-amber-100'
+                              : 'border-white/25 bg-white/15',
+                          )}
+                        >
+                          <PassIcon aria-hidden='true' className='h-5 w-5' />
+                        </span>
+                        <div className='min-w-0'>
+                          <p className='text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80'>
+                            Wallet pass
+                          </p>
+                          <p className='truncate text-base font-semibold leading-tight'>{label}</p>
+                        </div>
+                      </div>
+                      <span className='shrink-0 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-semibold'>
                         {getDocumentCategoryLabel(doc.category)}
                       </span>
                     </div>
-                  </CardContent>
+                  </div>
+                  <div aria-hidden='true' className={cn('h-1 bg-linear-to-r', theme.accent)} />
+                  <div
+                    className={cn(
+                      'relative overflow-hidden space-y-3 px-4 py-4 text-slate-950 dark:text-slate-100',
+                      theme.body,
+                      isPassport && 'text-amber-50 dark:text-amber-50',
+                    )}
+                  >
+                    <PassIcon
+                      aria-hidden='true'
+                      className='pointer-events-none absolute -right-3 -bottom-5 h-24 w-24 opacity-[0.05]'
+                    />
+                    <div className='relative min-w-0'>
+                      <p className={cn(
+                        'text-[10px] font-semibold uppercase tracking-[0.14em]',
+                        isPassport ? 'text-amber-100/70' : 'text-slate-600 dark:text-slate-300',
+                      )}>
+                        Document number
+                      </p>
+                      <p className='mt-1 truncate font-mono text-sm font-medium'>
+                        {doc.masked_number}
+                      </p>
+                    </div>
+                    <div className={cn(
+                      'relative flex items-end justify-between gap-3 border-t border-dashed pt-3',
+                      isPassport ? 'border-amber-100/25' : 'border-slate-400/40 dark:border-slate-500/50',
+                    )}>
+                      <div className='min-w-0'>
+                        <p className={cn(
+                          'text-[10px] font-semibold uppercase tracking-[0.14em]',
+                          isPassport ? 'text-amber-100/70' : 'text-slate-600 dark:text-slate-300',
+                        )}>
+                          Name on document
+                        </p>
+                        <p className='mt-1 truncate text-sm font-medium'>
+                          {doc.name_on_document || 'No name set'}
+                        </p>
+                      </div>
+                      <ChevronRight
+                        aria-hidden='true'
+                        className={cn(
+                          'h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5',
+                          isPassport ? 'text-amber-100/70' : 'text-slate-600 dark:text-slate-300',
+                        )}
+                      />
+                    </div>
+                  </div>
                 </Card>
               </button>
             );
@@ -178,6 +234,9 @@ function DocumentVaultContent({ initialDocuments, initialError = '' }: DocumentV
       <Dialog open={dialogOpen} onOpenChange={(open) => !open && closeDialog()}>
         {selectedDocument ? (
           <DetailDialogContent>
+            <DialogTitle className='sr-only'>
+              {getDocumentDisplayTypeLabel(selectedDocument.document_type, selectedDocument.metadata)} details
+            </DialogTitle>
             <DocumentDetailsCard
               document={{
                 ...selectedDocument,
@@ -186,6 +245,7 @@ function DocumentVaultContent({ initialDocuments, initialError = '' }: DocumentV
               showActions
               actions={
                 <DialogActions
+                  layout='tiles'
                   handleDelete={() => setConfirmDeleteOpen(true)}
                   handleEdit={() => {
                     if (!selectedDocument) return;

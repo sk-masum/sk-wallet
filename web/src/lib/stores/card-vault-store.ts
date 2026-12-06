@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import type { WalletCard } from '@/models/card';
+import type { CardStatus, WalletCard } from '@/models/card';
 import { CARD_NETWORK_FILTER_OPTIONS, resolveNetworkLabel } from '@/utils/card/network';
 
 export type CardTypeFilter = 'all' | 'credit' | 'debit';
@@ -47,6 +47,7 @@ type CardVaultState = {
   sortBy: CardSort;
   groupBy: CardGroup;
   setCards: (cards: WalletCard[]) => void;
+  updateCardStatus: (id: string, status: CardStatus) => void;
   setFilters: (filters: CardVaultFilters) => void;
   setCreditLimitRange: (min: number | null, max: number | null) => void;
   setSortBy: (sortBy: CardSort) => void;
@@ -118,6 +119,13 @@ store = {
   groupBy: DEFAULT_GROUP,
   setCards(cards) {
     setStore({ cards });
+  },
+  updateCardStatus(id, status) {
+    setStore({
+      cards: store.cards.map((card) =>
+        String(card.id) === id ? { ...card, status } : card,
+      ),
+    });
   },
   setFilters(filters) {
     setStore({

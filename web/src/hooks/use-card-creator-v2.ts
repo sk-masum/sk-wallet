@@ -2,11 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { CardNetwork } from '@/models/card';
-import {
-  validateCardFormFields,
-  CardFormFieldErrors,
-  getExpectedCvvLength,
-} from '@/utils/card/validation';
+import { validateCardFormFields, type CardFormFieldErrors } from '@/utils/card/validation';
 import { CARD_THEMES } from '@/constants/card/themes';
 import { CARD_PATTERNS, CARD_PATTERN_NONE } from '@/constants/card/patterns';
 
@@ -45,6 +41,27 @@ export interface CardCreatorV2State {
   isLoading?: boolean;
 }
 
+export type CardCreatorV2FormData = Pick<
+  CardCreatorV2State,
+  | 'cardName'
+  | 'network'
+  | 'cardNumber'
+  | 'expiryMonth'
+  | 'expiryYear'
+  | 'cvv'
+  | 'holderName'
+  | 'colorName'
+  | 'patternKey'
+  | 'provider'
+  | 'billingDate'
+  | 'paymentDate'
+  | 'isCredit'
+  | 'creditLimit'
+>;
+
+export type CardCreatorV2Submission = CardCreatorV2FormData & { tags: string[] };
+export type CardCreatorV2Result = { success: true } | { success: false; error: string };
+
 /**
  * Actions interface for card creator v2
  */
@@ -60,22 +77,21 @@ export interface CardCreatorV2Actions {
   updateColorName: (color: string) => void;
   updatePatternKey: (pattern: string) => void;
   updateProvider: (provider: string) => void;
-  updateBillingDate: (date: number) => void;
-  updatePaymentDate: (date: number) => void;
+  updateBillingDate: (date: number | undefined) => void;
+  updatePaymentDate: (date: number | undefined) => void;
   updateIsCredit: (isCredit: boolean) => void;
-  updateCreditLimit: (limit: number) => void;
+  updateCreditLimit: (limit: number | undefined) => void;
 
   // UI actions
   setActiveZone: (zone: string | undefined) => void;
   toggleMoreDetails: () => void;
 
   // Form actions
-  validateField: (field: keyof CardCreatorV2State, value: any) => string | null;
   validateAll: () => boolean;
   reset: () => void;
 
   // Data
-  getFormData: () => any;
+  getFormData: () => CardCreatorV2FormData;
 }
 
 /**
@@ -108,12 +124,24 @@ const DEFAULT_STATE: CardCreatorV2State = {
  * Hook for managing card creator v2 form state and validation
  * Provides complete state management with sessionStorage persistence
  */
-export function useCardCreatorV2(): UseCardCreatorV2 {
-  const [state, setState] = useState<CardCreatorV2State>(DEFAULT_STATE);
-  const [isHydrated, setIsHydrated] = useState(false);
+export function useCardCreatorV2({
+  initialValues,
+  persistSession = true,
+}: {
+  initialValues?: Partial<CardCreatorV2State>;
+  persistSession?: boolean;
+} = {}): UseCardCreatorV2 {
+  const [state, setState] = useState<CardCreatorV2State>(() => ({
+    ...DEFAULT_STATE,
+    ...initialValues,
+    errors: {},
+  }));
+  const [isHydrated, setIsHydrated] = useState(!persistSession);
 
   // Restore from sessionStorage on mount
   useEffect(() => {
+    if (!persistSession) return;
+
     const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (stored) {
       try {
@@ -128,11 +156,11 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
       }
     }
     setIsHydrated(true);
-  }, []);
+  }, [persistSession]);
 
   // Persist state to sessionStorage
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!persistSession || !isHydrated) return;
 
     const toStore = {
       cardName: state.cardName,
@@ -154,162 +182,28 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
     };
 
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(toStore));
-  }, [state, isHydrated]);
+  }, [state, isHydrated, persistSession]);
 
-  /**
-   * Validates a single field and returns error message if any
-   */
-  const validateField = useCallback(
-    (field: keyof CardCreatorV2State, value: any): string | null => {
-      const currentYear = new Date().getFullYear();
-      const currentMonth = new Date().getMonth() + 1;
-
-      switch (field) {
-        case 'cardName': {
-          const name = String(value ?? '').trim();
-          if (!name || name.length < 1) return 'Card name is required.';
-          if (name.length > 32) return 'Card name cannot exceed 32 characters.';
-          return null;
-        }
-
-        case 'holderName': {
-          const name = String(value ?? '').trim();
-          if (name.length > 26) return 'Holder name cannot exceed 26 characters.';
-          return null;
-        }
-
-        case 'cardNumber': {
-          const number = String(value ?? '').trim();
-          const digitsOnly = number.replace(/\D/g, '');
-
-          if (!digitsOnly) return 'Card number is required.';
-          if (!/^\d{13,19}$/.test(digitsOnly)) {
-            return 'Card number must contain 13 to 19 digits.';
-          }
-
-          // Use existing validation
-          const errors = validateCardFormFields({
-            cardName: state.cardName,
-            network: state.network,
-            number: digitsOnly,
-            expiryMonth: state.expiryMonth,
-            expiryYearRaw: String(state.expiryYear),
-            cvv: state.cvv,
-            holderName: state.holderName,
-            cardType: state.isCredit ? 'credit' : 'debit',
-            provider: state.provider ?? '',
-            creditLimitRaw: String(state.creditLimit ?? ''),
-            billingDateRaw: state.billingDate ? String(state.billingDate) : '',
-            paymentDateRaw: state.paymentDate ? String(state.paymentDate) : '',
-            tags: [],
-            status: 'active',
-          });
-
-          return errors.number ?? null;
-        }
-
-        case 'expiryMonth': {
-          const month = Number(value);
-          if (!Number.isInteger(month) || month < 1 || month > 12) {
-            return 'Expiry month must be between 1 and 12.';
-          }
-          return null;
-        }
-
-        case 'expiryYear': {
-          const year = Number(value);
-          if (!Number.isInteger(year) || year < currentYear) {
-            return 'Expiry year must be in the future.';
-          }
-
-          // Check if month is in the past for current year
-          if (year === currentYear && state.expiryMonth < currentMonth) {
-            return 'Card expiry date cannot be in the past.';
-          }
-
-          return null;
-        }
-
-        case 'cvv': {
-          const cvv = String(value ?? '').trim();
-          const cvvDigits = cvv.replace(/\D/g, '');
-          const expectedLength = getExpectedCvvLength(state.network);
-
-          if (!cvvDigits) return 'CVV is required.';
-
-          if (expectedLength === 4 && !/^\d{4}$/.test(cvvDigits)) {
-            return 'Amex CVV must be 4 digits.';
-          }
-
-          if (expectedLength === 3 && !/^\d{3}$/.test(cvvDigits)) {
-            return 'CVV must be 3 digits for the selected network.';
-          }
-
-          return null;
-        }
-
-        case 'creditLimit': {
-          if (state.isCredit) {
-            const limit = Number(value);
-            if (!Number.isFinite(limit) || limit <= 0) {
-              return 'Credit limit must be a positive number.';
-            }
-            if (limit > 99999999) {
-              return 'Credit limit is too large.';
-            }
-          }
-          return null;
-        }
-
-        case 'billingDate': {
-          const date = Number(value);
-          if (value !== undefined && value !== null && value !== '') {
-            if (!Number.isInteger(date) || date < 1 || date > 31) {
-              return 'Billing date must be a day between 1 and 31.';
-            }
-          }
-          return null;
-        }
-
-        case 'paymentDate': {
-          const date = Number(value);
-          if (value !== undefined && value !== null && value !== '') {
-            if (!Number.isInteger(date) || date < 1 || date > 31) {
-              return 'Payment date must be a day between 1 and 31.';
-            }
-          }
-          return null;
-        }
-
-        default:
-          return null;
-      }
-    },
-    [state.network, state.isCredit, state.expiryMonth, state.provider, state.cardName],
-  );
-
-  /**
-   * Updates a field and validates it
-   */
   const updateField = useCallback(
-    (field: keyof CardCreatorV2State, value: any) => {
-      setState((current) => ({
-        ...current,
-        [field]: value,
-        errors: {
-          ...current.errors,
-          [field]: validateField(field, value),
-        },
-      }));
+    <K extends keyof CardCreatorV2State>(
+      field: K,
+      value: CardCreatorV2State[K],
+      errorFields: (keyof CardFormFieldErrors)[],
+    ) => {
+      setState((current) => {
+        const errors = { ...current.errors };
+        for (const errorField of errorFields) delete errors[errorField];
+        return { ...current, [field]: value, errors };
+      });
     },
-    [validateField],
+    [],
   );
 
   /**
    * Updates card name
    */
   const updateCardName = useCallback((name: string) => {
-    updateField('cardName', name);
+    updateField('cardName', name, ['card_name']);
   }, [updateField]);
 
   /**
@@ -324,6 +218,7 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
         ...current.errors,
         network: undefined,
         cvv: undefined,
+        number: undefined,
       },
     }));
   }, []);
@@ -332,35 +227,35 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
    * Updates card number
    */
   const updateCardNumber = useCallback((number: string) => {
-    updateField('cardNumber', number);
+    updateField('cardNumber', number, ['number']);
   }, [updateField]);
 
   /**
    * Updates expiry month
    */
   const updateExpiryMonth = useCallback((month: number) => {
-    updateField('expiryMonth', month);
+    updateField('expiryMonth', month, ['expiry_month', 'expiry_year']);
   }, [updateField]);
 
   /**
    * Updates expiry year
    */
   const updateExpiryYear = useCallback((year: number) => {
-    updateField('expiryYear', year);
+    updateField('expiryYear', year, ['expiry_year']);
   }, [updateField]);
 
   /**
    * Updates CVV
    */
   const updateCvv = useCallback((cvv: string) => {
-    updateField('cvv', cvv);
+    updateField('cvv', cvv, ['cvv']);
   }, [updateField]);
 
   /**
    * Updates holder name
    */
   const updateHolderName = useCallback((name: string) => {
-    updateField('holderName', name);
+    updateField('holderName', name, ['holder_name']);
   }, [updateField]);
 
   /**
@@ -387,24 +282,21 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
    * Updates provider
    */
   const updateProvider = useCallback((provider: string) => {
-    setState((current) => ({
-      ...current,
-      provider,
-    }));
-  }, []);
+    updateField('provider', provider, ['provider']);
+  }, [updateField]);
 
   /**
    * Updates billing date
    */
-  const updateBillingDate = useCallback((date: number) => {
-    updateField('billingDate', date);
+  const updateBillingDate = useCallback((date: number | undefined) => {
+    updateField('billingDate', date, ['billing_date']);
   }, [updateField]);
 
   /**
    * Updates payment date
    */
-  const updatePaymentDate = useCallback((date: number) => {
-    updateField('paymentDate', date);
+  const updatePaymentDate = useCallback((date: number | undefined) => {
+    updateField('paymentDate', date, ['payment_date']);
   }, [updateField]);
 
   /**
@@ -425,8 +317,8 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
   /**
    * Updates credit limit
    */
-  const updateCreditLimit = useCallback((limit: number) => {
-    updateField('creditLimit', limit);
+  const updateCreditLimit = useCallback((limit: number | undefined) => {
+    updateField('creditLimit', limit, ['credit_limit']);
   }, [updateField]);
 
   /**
@@ -453,36 +345,23 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
    * Validates all fields and returns true if valid
    */
   const validateAll = useCallback((): boolean => {
-    const errors: CardFormFieldErrors = {};
-
-    // Validate required fields
-    if (!state.cardName || state.cardName.length < 1) {
-      errors.card_name = 'Card name is required.';
-    }
-
-    if (!state.cardNumber) {
-      errors.number = 'Card number is required.';
-    }
-
-    if (state.expiryMonth < 1 || state.expiryMonth > 12) {
-      errors.expiry_month = 'Expiry month must be between 1 and 12.';
-    }
-
-    if (state.expiryYear < new Date().getFullYear()) {
-      errors.expiry_year = 'Expiry year must be in the future.';
-    }
-
-    if (!state.cvv) {
-      errors.cvv = 'CVV is required.';
-    }
-
-    if (!state.holderName || state.holderName.length < 1) {
-      errors.holder_name = 'Holder name is required.';
-    }
-
-    if (state.isCredit && (!state.creditLimit || state.creditLimit <= 0)) {
-      errors.credit_limit = 'Credit limit is required for credit cards.';
-    }
+    const errors = validateCardFormFields({
+      cardName: state.cardName.trim(),
+      network: state.network,
+      number: state.cardNumber,
+      expiryMonth: state.expiryMonth,
+      expiryYearRaw: String(state.expiryYear),
+      cvv: state.cvv,
+      holderName: state.holderName.trim(),
+      cardType: state.isCredit ? 'credit' : 'debit',
+      provider: (state.provider ?? '').trim(),
+      creditLimitRaw: String(state.creditLimit ?? ''),
+      billingDateRaw: String(state.billingDate ?? ''),
+      paymentDateRaw: String(state.paymentDate ?? ''),
+      skipCardNumberValidation:
+        initialValues?.cardNumber !== undefined &&
+        state.cardNumber.replace(/\D/g, '') === initialValues.cardNumber.replace(/\D/g, ''),
+    });
 
     setState((current) => ({
       ...current,
@@ -490,7 +369,7 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
     }));
 
     return Object.keys(errors).length === 0;
-  }, [state.cardName, state.cardNumber, state.expiryMonth, state.expiryYear, state.cvv, state.holderName, state.isCredit, state.creditLimit]);
+  }, [state, initialValues?.cardNumber]);
 
   /**
    * Resets form to default state and clears sessionStorage
@@ -503,7 +382,7 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
   /**
    * Returns form data ready for submission
    */
-  const getFormData = useCallback(() => {
+  const getFormData = useCallback((): CardCreatorV2FormData => {
     return {
       cardName: state.cardName,
       network: state.network,
@@ -543,7 +422,6 @@ export function useCardCreatorV2(): UseCardCreatorV2 {
     updateCreditLimit,
     setActiveZone,
     toggleMoreDetails,
-    validateField,
     validateAll,
     reset,
     getFormData,
