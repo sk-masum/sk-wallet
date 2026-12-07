@@ -109,7 +109,7 @@ interface PageHeaderProps {
 ## Features Included
 
 ### Navigation
-- Dashboard (/)
+- Dashboard (/dashboard)
 - Cards (/card)
 - Documents (/doc)
 - Credentials (/credential)

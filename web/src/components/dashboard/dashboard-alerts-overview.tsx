@@ -24,7 +24,7 @@ export function DashboardAlertsOverview({ data }: DashboardAlertsOverviewProps) 
           rightSlot={
             <div className='flex items-center gap-2'>
               <Link
-                href='/'
+                href='/dashboard'
                 aria-label='Open dashboard'
                 className={buttonVariants({ variant: 'headerIcon', size: 'headerIcon' })}
               >

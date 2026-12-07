@@ -62,9 +62,3 @@ export function getCardPatternByKey(key: string | null | undefined) {
     .toLowerCase();
   return CARD_PATTERNS.find((pattern) => pattern.key === normalized) ?? CARD_PATTERNS[0];
 }
-
-export function getRandomCardPatternKey() {
-  const selectable = CARD_PATTERNS.filter((pattern) => pattern.key !== CARD_PATTERN_NONE);
-  const picked = selectable[Math.floor(Math.random() * selectable.length)];
-  return picked?.key ?? CARD_PATTERN_NONE;
-}

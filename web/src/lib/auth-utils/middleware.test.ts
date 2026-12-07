@@ -9,7 +9,7 @@ const secret = 'test-only-session-secret-not-used-in-production';
 afterEach(() => vi.unstubAllEnvs());
 
 describe('protected page middleware', () => {
-  it.each(['/card', '/doc'])('accepts a valid HTTPS session for %s', async (path) => {
+  it.each(['/card', '/dashboard', '/doc'])('accepts a valid HTTPS session for %s', async (path) => {
     vi.stubEnv('AUTH_URL', undefined);
     vi.stubEnv('AUTH_SECRET', undefined);
     vi.stubEnv('NEXTAUTH_URL', 'https://wallet.example');
@@ -47,5 +47,16 @@ describe('protected page middleware', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe('https://wallet.example/auth?next=%2Fdoc');
+  });
+
+  it('returns unauthenticated dashboard visitors to the dashboard after sign-in', async () => {
+    vi.stubEnv('AUTH_URL', 'https://wallet.example');
+    vi.stubEnv('AUTH_SECRET', secret);
+    const request = new NextRequest('https://wallet.example/dashboard');
+
+    const response = await middleware(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('https://wallet.example/auth?next=%2Fdashboard');
   });
 });

@@ -91,7 +91,7 @@ export default function SignUpPage() {
         return;
       }
 
-      // 3. Redirect to dashboard
+      // 3. Redirect to the default page
       router.push('/');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'An error occurred';

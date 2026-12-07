@@ -30,7 +30,7 @@ const menuItems = [
   {
     label: 'Dashboard',
     description: 'View your overview',
-    href: '/',
+    href: '/dashboard',
     icon: LayoutDashboard,
   },
   {

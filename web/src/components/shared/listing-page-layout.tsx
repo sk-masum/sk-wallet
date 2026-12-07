@@ -35,7 +35,7 @@ export function ListingPageLayout({
           title={title}
           className='pt-6'
           showBackButton
-          backHref='/'
+          backHref='/dashboard'
           backButtonLabel='Back to dashboard'
           addLabel={addLabel}
           mobileFilters={filters}

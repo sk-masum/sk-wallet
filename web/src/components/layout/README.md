@@ -18,7 +18,7 @@ The main menu panel component that slides in from the left side.
 - Responsive design for mobile and desktop
 
 **Menu Items:**
-- 📊 Dashboard → `/`
+- 📊 Dashboard → `/dashboard`
 - 💳 Cards → `/card`
 - 📄 Documents → `/doc`
 - 🔐 Credentials → `/credential`
@@ -157,7 +157,7 @@ Change `/api/auth/logout` to match your authentication setup.
 
 | Page | URL | Icon | Description |
 |------|-----|------|-------------|
-| Dashboard | `/` | 📊 | View your overview |
+| Dashboard | `/dashboard` | 📊 | View your overview |
 | Cards | `/card` | 💳 | Manage your cards |
 | Documents | `/doc` | 📄 | View your documents |
 | Credentials | `/credential` | 🔐 | Manage credentials |

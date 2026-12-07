@@ -30,7 +30,7 @@ export function ListingPageHeader({
   addLabel,
   className,
   showBackButton = false,
-  backHref = '/',
+  backHref = '/dashboard',
   backButtonLabel,
   mobileFilters,
   desktopFilters,

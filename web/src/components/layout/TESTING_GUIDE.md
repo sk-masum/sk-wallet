@@ -56,7 +56,7 @@ Test multiple close methods:
 
 #### Navigation Testing
 From the Cards page menu, click:
-- **Dashboard** → goes to `/`
+- **Dashboard** → goes to `/dashboard`
 - **Documents** → goes to `/doc`
 - **Credentials** → goes to `/credential`
 - **Settings** → goes to `/settings`

@@ -33,7 +33,7 @@ All these pages are now accessible through the workspace menu:
 
 | Icon | Page | URL | Description |
 |------|------|-----|-------------|
-| 📊 | Dashboard | `/` | View your overview and statistics |
+| 📊 | Dashboard | `/dashboard` | View your overview and statistics |
 | 💳 | Cards | `/card` | Manage and view all your cards |
 | 📄 | Documents | `/doc` | Access and manage documents |
 | 🔐 | Credentials | `/credential` | Manage your credentials securely |
